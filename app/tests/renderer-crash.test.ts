@@ -47,6 +47,9 @@ describe.skipIf(!asked)("a renderer crash in a real-browser test", () => {
     // Twice in a row, as WebKit's home tests have on CI: the third go passes.
     expect(result("crashes twice")).toBe("pass");
     expect(goes("crashes twice")).toBe(3);
+    // A page that went away before the browser said so is the browser's failure as well.
+    expect(result("the page went away")).toBe("pass");
+    expect(goes("the page went away")).toBe(2);
     // An assertion that fails is the test's, at once.
     expect(result("fails without a crash")).toBe("fail");
     expect(goes("fails without a crash")).toBe(1);

@@ -23,6 +23,11 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
  *
  * Every browser Playwright launches in the file's process is watched, however the file launches
  * it: the browser types are patched where Playwright keeps them, before any test runs.
+ *
+ * A CRASH IS ALSO READ IN THE ERROR, because the crash event does not always come first. The page's
+ * own error says the target has gone, and the event follows a moment later; a test that was
+ * waiting on a page that died failed for the browser's reason, and was called the test's because
+ * the count had not moved yet. On CI that took the go the retry was meant to have.
  */
 
 /** How many times a page's renderer has crashed in this process, as Playwright reported it. */
@@ -68,6 +73,29 @@ export function rendererCrashes(): number {
 export const CRASH_RETRIES = 2;
 
 /**
+ * Whether a failure is the browser's, rather than the test's.
+ *
+ * The crash event is the browser saying a renderer died, and it does not always arrive before the
+ * call that was waiting on that page fails. The page's own error says the target has gone, and the
+ * event follows a moment later: the crash is seen in the message first, and the count afterwards.
+ * A test that was waiting on a page that died therefore failed for the browser's reason, and the
+ * harness called it the test's, because the count had not moved yet.
+ *
+ * So the error is read as well. These are Playwright's own words for a target that is gone: a
+ * renderer that crashed, a page that was closed, and a browser that went away with them.
+ */
+function browserGone(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.includes("Target page, context or browser has been closed") ||
+    message.includes("Target closed") ||
+    message.includes("Target crashed") ||
+    message.includes("page crashed") ||
+    message.includes("browser has been closed")
+  );
+}
+
+/**
  * Run `body`, and run it again if a page's renderer crashed while it ran, up to `CRASH_RETRIES`
  * times. Any other failure, and a crash on the last go, is the test's.
  */
@@ -82,7 +110,11 @@ export async function survivingRendererCrash(
     } catch (error) {
       // Playwright says the renderer crashed as the calls waiting on its page fail: let it say so.
       await new Promise((done) => setTimeout(done, 100));
-      if (renderersCrashed === before || go === CRASH_RETRIES) throw error;
+      if (
+        (renderersCrashed === before && !browserGone(error)) ||
+        go === CRASH_RETRIES
+      )
+        throw error;
       console.warn(
         `The browser's renderer crashed during this test, so it runs again (${go + 1} of ${CRASH_RETRIES}). The failure it caused: ${error}`,
       );
