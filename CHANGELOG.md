@@ -8,6 +8,10 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
+- **A group conversation says when each line was said.** Every line in a conversation with several
+  Bots now carries the time it was sent, on your own clock, and a line says which day the lines
+  under it were said on. A conversation read over days reads as more than one run, and a reply can
+  be lined up against the audit trail. A line the server kept no time for carries none.
 - **Text in Figtree, in every app.** The web app, OpenBot Desktop and the browser extension set
   their text in Figtree instead of Inter, at the same sizes. Figtree has Latin letters only:
   Cyrillic, Greek and other scripts are drawn in the computer's own face.
