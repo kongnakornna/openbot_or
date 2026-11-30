@@ -744,7 +744,11 @@ OpenBot refuses to start when the settings break one of three rules. The JWKS UR
 **Web.** The host page sets `window.__OPENBOT_EMBED__` or calls
 `configureEmbed({ apiBaseUrl, getAssertion, onSignedOut })`. The app POSTs the token to
 `/api/auth/embed/session` and gets OpenBot's normal session cookie back. When a request returns
-`401`, it asks `getAssertion` for a fresh token and renews. **Native apps and devices** skip the
+`401`, it asks `getAssertion` for a fresh token and renews, once per page visit, never on a link
+hover. When the person signs out inside OpenBot, the app calls `onSignedOut`, stays on the host page
+and says they are signed out. It asks for no more tokens until the host page loads again or calls
+`configureEmbed` again. A conversation-events socket that closes before it opens renews once and
+reconnects. **Native apps and devices** skip the
 cookie and send `Authorization: Bearer <token>` to `/api/v2` and `/api/copilotkit`.
 
 **Removing people.** A bearer token lasts at most five minutes. A web session lasts
@@ -759,6 +763,12 @@ that already exist. Trust only an issuer you would trust with those accounts.
 With `intelligence-platform`, there is one OpenBot organization per host `org.id`, created by the
 first `admin` to arrive. A `member` who arrives first is refused with `EMBED_NO_ORGANIZATION`. A
 person in several host organizations lands in the one the token names.
+
+**Host pages.** The pages in `OPENBOT_EMBED_ORIGINS` are trusted by OpenBot's sign-in for all its
+sign-in routes, not only the embedded one, so list only host pages you control.
+
+**Switching people.** When the host signs a different person into the same browser, the previous
+person's session is ended, but any Recorder they started keeps running until it finishes on its own.
 
 **Check a token.** Before wiring up a host, check one against the same rules:
 
