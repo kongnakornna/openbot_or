@@ -49,6 +49,24 @@ test("crashes twice", async () => {
   await page.close();
 });
 
+/**
+ * The page went away without a crash event, as a renderer that died does before the browser says so.
+ *
+ * The error Playwright gives is its own ("Target page, context or browser has been closed"), and
+ * the crash event follows a moment later. The harness reads the error as well, so this is the
+ * browser's failure and the test runs again.
+ */
+test("the page went away", async () => {
+  if (go("the page went away") === 1) {
+    const page = await browser.newPage();
+    await page.close();
+    await page.evaluate(() => 1 + 1);
+  }
+  const page = await browser.newPage();
+  expect(await page.evaluate(() => 1 + 1)).toBe(2);
+  await page.close();
+});
+
 test("fails without a crash", async () => {
   go("fails without a crash");
   const page = await browser.newPage();
