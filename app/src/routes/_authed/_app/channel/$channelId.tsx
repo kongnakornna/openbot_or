@@ -173,6 +173,7 @@ function RouteComponent() {
             footer={
               channel.data ? (
                 <ConversationActions
+                  botIds={channel.data.agentIds}
                   channelId={channelId}
                   leave={() => navigate({ to: "/" })}
                 />

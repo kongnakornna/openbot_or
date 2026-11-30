@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import AgentOrb from "@/components/agents/orb/agent-orb";
-import { orbPalette } from "@/lib/orb-palette";
+import { type OrbColors, orbPalette } from "@/lib/orb-palette";
 
 /** At this size and smaller, an idle orb is drawn still. */
 const STATIC_MAX_SIZE = 32;
@@ -15,19 +15,24 @@ const STATIC_MAX_SIZE = 32;
  * each run a blur and a backdrop filter on every frame. A larger orb, or one whose Bot is working,
  * is the live `AgentOrb` drawing the same sphere, in the palette as it is in every state. Neither
  * moves under reduced motion: `AgentOrb` honours it, and the still orb has nothing to move.
+ *
+ * `colors` are what a person picked for a conversation's row (`CONVERSATION_ICON_PALETTES`), in
+ * place of the seed's. Without them the orb is the Bot's own.
  */
 export function BotOrb({
   seed,
   name,
   size = 32,
   state = "idle",
+  colors: picked,
 }: {
   seed: string;
   name: string;
   size?: number;
   state?: "idle" | "working" | "waiting";
+  colors?: OrbColors;
 }) {
-  const colors = orbPalette(seed);
+  const colors = picked ?? orbPalette(seed);
 
   if (size <= STATIC_MAX_SIZE && state === "idle") {
     return (

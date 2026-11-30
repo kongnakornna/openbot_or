@@ -8,6 +8,10 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
+- **Give a conversation its own icon in your list.** In a conversation's panel, under This
+  conversation, pick a color for its orb or an emoji, and that conversation's row shows it. Only you
+  see it, and only on that device: it is kept in the browser, not on the server. The emoji data is
+  served by OpenBot itself, not a CDN, and is fetched only when the picker opens.
 - **Moving your Bots into the organization you work in starts one move, however often you press
   it.** The bar that says your Bots are in another of your organizations offered Move them to it
   again after a reload while a move was still running, and a quick second press could start another

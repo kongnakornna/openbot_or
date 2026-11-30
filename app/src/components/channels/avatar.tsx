@@ -4,6 +4,8 @@ import { memo, type ReactNode } from "react";
 import { useBotLook } from "@/components/agents/bot-look";
 import { BotOrb } from "@/components/agents/bot-orb";
 import { agentListQueryOptions } from "@/lib/agents/queries";
+import { CONVERSATION_ICON_PALETTES, type OrbColors } from "@/lib/orb-palette";
+import type { ConversationIcon } from "@/lib/settings/conversation-icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -20,20 +22,35 @@ import { cn } from "@/lib/utils";
  * draws it, so a Bot is one color everywhere; a skin that has not opted in keeps the faces. The orbs
  * are hidden from screen readers: the row beside the avatar names the conversation, and an id read
  * aloud would name nothing.
+ *
+ * `icon` is what the person picked for this conversation (`useConversationIcons`), and it stands for
+ * the whole conversation, so it replaces a group's faces too: an emoji in their place, or the first
+ * Bot's orb in the picked color (`CONVERSATION_ICON_PALETTES`). A color needs an orb to color, so
+ * where Bots are faces it is ignored. Pass the object from the icons map as it is: it keeps its identity, and this stays memo.
  */
 export const ChannelAvatar = memo(function ChannelAvatar({
   participantIds,
   size = 32,
   typing = false,
+  icon = null,
 }: {
   participantIds: string[];
   size?: number;
   typing?: boolean;
+  icon?: ConversationIcon | null;
 }) {
   const orbs = useBotLook() === "orb";
   const face = orbs ? orbFace : boringFace;
   const avatar =
-    participantIds.length === 1 ? (
+    icon && "emoji" in icon ? (
+      <EmojiFace emoji={icon.emoji} size={size} />
+    ) : icon && orbs ? (
+      <OrbFace
+        colors={CONVERSATION_ICON_PALETTES[icon.palette]}
+        id={participantIds[0]}
+        size={size}
+      />
+    ) : participantIds.length === 1 ? (
       face(participantIds[0], size)
     ) : (
       <GroupFaces
@@ -97,15 +114,62 @@ function orbFace(id: string, size: number) {
  * A participant that is not a listed Bot, such as a computer, is seeded by its id. Its label is the
  * Bot's name and never the id, hidden or not: whatever reads the orb's label should hear a Bot.
  */
-function OrbFace({ id, size }: { id: string; size: number }) {
+function OrbFace({
+  id,
+  size,
+  colors,
+}: {
+  id: string;
+  size: number;
+  colors?: OrbColors;
+}) {
   const { data: bot } = useQuery({
     ...agentListQueryOptions(),
     select: (agents) => agents.find((agent) => agent.id === id),
   });
   return (
     <span aria-hidden="true" className="contents">
-      <BotOrb name={bot?.name ?? ""} seed={bot?.avatarSeed ?? id} size={size} />
+      <BotOrb
+        name={bot?.name ?? ""}
+        colors={colors}
+        seed={bot?.avatarSeed ?? id}
+        size={size}
+      />
     </span>
+  );
+}
+
+/**
+ * An emoji in the orb's place, at the orb's size. Hidden like the orb: the row names the
+ * conversation, and the emoji is a mark for the eye.
+ *
+ * Drawn as SVG text with its em box's middle (`dominant-baseline: central`) on the square's middle.
+ * As HTML text it was placed by the line box, from the app font's ascent and descent and a
+ * fractional half-leading that each browser rounds its own way, and in a 20px row it sat as much
+ * as 1.6px high next to the title. `size-full` keeps it the avatar's size where a row sizes icons
+ * (`[&_svg:not([class*='size-'])]:size-4`).
+ */
+function EmojiFace({ emoji, size }: { emoji: string; size: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-full shrink-0"
+      data-emoji=""
+      height={size}
+      viewBox="0 0 100 100"
+      width={size}
+    >
+      <text
+        dominantBaseline="central"
+        fill="currentColor"
+        fontSize={75}
+        textAnchor="middle"
+        x={50}
+        y={50}
+      >
+        {emoji}
+      </text>
+    </svg>
   );
 }
 

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { listenPort } from "@openbot/shared/listen-port";
 import { appListenHosts, isLoopbackHost } from "@openbot/shared/this-machine";
@@ -7,6 +8,12 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import {
+  EMOJIBASE_FILES,
+  EMOJIBASE_URL,
+  EMOJIBASE_VERSION,
+  emojibaseHeaders,
+} from "./src/lib/emoji-data";
 
 /*
  * Announce the server's port to the two runtimes that serve the app through Vite, and to no other.
@@ -117,6 +124,82 @@ export function thisMachineOnly(
       server.middlewares.use(refuseOthers);
     },
   };
+}
+
+/**
+ * The emoji picker's data, served from the app's own address (src/lib/emoji-data.ts).
+ *
+ * Copied from `emojibase-data` in `node_modules` and never committed: the build writes the files
+ * into `dist`, where `serve.ts` and `vite preview` serve them like any other file, and the dev
+ * server answers them from `node_modules`. The picker asks for them only when it is opened.
+ */
+export function emojiData(): Plugin {
+  const require = createRequire(import.meta.url);
+  const packageFile = require.resolve("emojibase-data/package.json");
+  const { version } = JSON.parse(readFileSync(packageFile, "utf8")) as {
+    version: string;
+  };
+  if (version !== EMOJIBASE_VERSION) {
+    throw new Error(
+      `emojibase-data ${version} is installed, but src/lib/emoji-data.ts names ${EMOJIBASE_VERSION}. Change one to match the other.`,
+    );
+  }
+  const source = path.dirname(packageFile);
+  return {
+    name: "openbot-emoji-data",
+    configureServer(server) {
+      server.middlewares.use((request, response, next) =>
+        answerEmojiData(server.config.base, source, request, response, next),
+      );
+    },
+    generateBundle() {
+      for (const file of EMOJIBASE_FILES) {
+        this.emitFile({
+          type: "asset",
+          fileName: `${EMOJIBASE_URL.slice(1)}/${file}`,
+          source: readFileSync(path.join(source, file)),
+        });
+      }
+    },
+  };
+}
+
+/**
+ * The dev server's answer for one of emojibase's files under `base` (the path the app is served
+ * at: `/`, or the workbench's `/__app/`), read from `source`, with the headers `serve.ts` sends
+ * (`emojibaseHeaders`). Only GET and HEAD, and HEAD with no body: frimousse asks with a HEAD to
+ * compare the ETag. Anything else is passed on.
+ */
+export function answerEmojiData(
+  base: string,
+  source: string,
+  request: IncomingMessage,
+  response: ServerResponse,
+  next: () => void,
+): void {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    next();
+    return;
+  }
+  const requestPath = (request.url ?? "/").split("?")[0];
+  const file = EMOJIBASE_FILES.find(
+    (name) => requestPath === `${base}${EMOJIBASE_URL.slice(1)}/${name}`,
+  );
+  const headers = file
+    ? emojibaseHeaders(`${EMOJIBASE_VERSION}/${file}`)
+    : null;
+  if (!file || !headers) {
+    next();
+    return;
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    response.setHeader(name, value);
+  }
+  if (request.method === "HEAD") {
+    response.end();
+    return;
+  }
+  response.end(readFileSync(path.join(source, file)));
 }
 
 const serving = {
@@ -230,6 +313,7 @@ export default defineConfig({
     }),
     react(),
     tailwindcss(),
+    emojiData(),
   ],
   resolve: {
     alias: {
