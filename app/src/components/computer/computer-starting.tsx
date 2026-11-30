@@ -57,7 +57,7 @@ export function ComputerStarting({
       </span>
       <span className="flex max-w-xs flex-col gap-0.5" role="status">
         {/* The empty state's heading type, as the problem in this frame has (`ComputerTrouble`). */}
-        <span className="tool-line-running font-heading font-medium text-foreground text-sm tracking-tight">
+        <span className="tool-line-running font-heading font-medium text-foreground text-sm tracking-tighter">
           {title}
         </span>
         <span className="text-muted-foreground text-xs @sm:text-sm">
