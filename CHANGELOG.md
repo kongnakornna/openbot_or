@@ -75,6 +75,10 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
   documented placeholder for a call whose signature is not available. Requests to every other
   provider and model are sent as before.
 
+- The Audit page's filter menus say a failed read at once, instead of trying once more in silence
+  and saying it only if that try failed too. The choices are asked again whenever a menu opens, so
+  nothing else changed.
+
 ## 1.2.3
 
 **Before upgrading.**
