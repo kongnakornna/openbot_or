@@ -8,6 +8,10 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
+- **Errors, warnings and the focus ring, a shade deeper in light.** Red for errors and amber for
+  warnings take the design's new values, a shade deeper (7.8:1 and 5.8:1 on white), and the focus
+  ring is a touch darker, so it shows on the sidebar (3:1; it was 2.95:1). Dark is unchanged.
+
 - **Moving your Bots into the organization you work in starts one move, however often you press
   it.** The bar that says your Bots are in another of your organizations offered Move them to it
   again after a reload while a move was still running, and a quick second press could start another
