@@ -8,6 +8,13 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
 
 ## Unreleased
 
+- **Bot orbs in the designers' colors, drawn in code.** A Bot's orb is drawn as the designers drew
+  their eight: its colors as a soft mesh on a sphere, with silk folds turned a few degrees for each
+  Bot, so two Bots of one color still differ. Every Bot keeps the palette it had, now in the
+  designers' shades, so some look different: the General Assistant's lilac is pinker. An idle orb
+  stands still at every size; a working Bot's breathes, and nothing moves with less motion asked
+  for. It is SVG, so nothing is added to the download but a few kilobytes of code.
+
 - **Moving your Bots into the organization you work in starts one move, however often you press
   it.** The bar that says your Bots are in another of your organizations offered Move them to it
   again after a reload while a move was still running, and a quick second press could start another
