@@ -432,6 +432,9 @@ Newest first. `Unreleased` is what is on `main` and not yet tagged.
   OpenDuet, OpenFuse and OpenDots take the same corners instead of their own.
 - **One set of colors, skins included.** OpenDuet, OpenFuse and OpenDots keep their own layout and
   wear OpenBot's colors, in light and in dark, so a customer's theme now reaches them too.
+- **OpenBot Desktop's Self-Contained install says the browser opens next.** Beside Install, the
+  first screen now says your browser opens so you can sign in and get a free license key. The
+  Account step still opens the browser as soon as it appears.
 
 ## 1.2.3
 
