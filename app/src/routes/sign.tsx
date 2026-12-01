@@ -7,6 +7,7 @@ import {
   CLOUD_SIGN_IN_TITLE,
   CloudSignIn,
 } from "@/components/auth/cloud-sign-in";
+import { NativeSignedOut } from "@/components/auth/native-signed-out";
 import { ProviderLogo } from "@/components/auth/provider-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,11 +19,15 @@ import {
 } from "@/lib/auth/client";
 import {
   resumeUrlFor,
+  type ShellReturnSearch,
+  shellHandoffPathFor,
   signInReturnPath,
+  signInReturnUrlFor,
   verifierPathFor,
 } from "@/lib/auth/resume";
 import { appConfig } from "@/lib/generated/application-config";
 import { type Failure, failureOf, failureSaid } from "@/lib/load-failure";
+import { nativeShell } from "@/lib/native-shell/shell";
 import { inNoOrganization } from "@/lib/organizations/in-no-organization";
 import { searchText, searchTextEntry } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
@@ -68,14 +73,25 @@ export const Route = createFileRoute("/sign")({
    * `?next=` is the page the signed-in gate sent somebody here from, which sign-in brings them back
    * to. Kept only when it is a path on this app (`signInReturnPath`); anything else is dropped here,
    * and they land on home as before.
+   *
+   * `shell_challenge`, `shell_platform` and `shell_callback` are what the server hands a phone app's
+   * sign-in sheet landing here (`shellHandoffPathFor`): values too, checked before any is used.
    */
   validateSearch: (
     search: Record<string, unknown>,
-  ): { flow_id?: string; next?: string } => {
+  ): {
+    flow_id?: string;
+    next?: string;
+    "native-sign-in"?: string;
+  } & ShellReturnSearch => {
     const next = signInReturnPath(searchText(search.next));
     return {
       ...searchTextEntry("flow_id", search.flow_id),
       ...(next ? { next } : {}),
+      ...searchTextEntry("native-sign-in", search["native-sign-in"]),
+      ...searchTextEntry("shell_challenge", search.shell_challenge),
+      ...searchTextEntry("shell_platform", search.shell_platform),
+      ...searchTextEntry("shell_callback", search.shell_callback),
     };
   },
   beforeLoad: async ({ context, search }) => {
@@ -98,26 +114,47 @@ export const Route = createFileRoute("/sign")({
        * the verifier was ever made. `reloadDocument` makes this a document navigation, which is
        * the only kind that leaves the app and therefore the only kind that arrives.
        */
-      const verifier = verifierPathFor(search.flow_id);
+      // A phone app's sign-in sheet goes on to the hand-off, the same way and for the same reason.
+      const onward =
+        shellHandoffPathFor(search) ?? verifierPathFor(search.flow_id);
       // Signed in already (in another tab, say): straight on to the page they were sent here from.
       const next = signInReturnPath(search.next);
-      throw verifier
-        ? redirect({ href: verifier, reloadDocument: true })
+      throw onward
+        ? redirect({ href: onward, reloadDocument: true })
         : next
           ? redirect({ href: next, replace: true })
           : redirect({ to: "/" });
     }
+    // The phone app's native shell signs in on its own screen: nothing of this one is drawn.
+    if (signsInNatively(search)) return;
     // Loaded here so the screen paints with its buttons rather than painting empty and then
     // growing them, which reads as "no providers" for exactly as long as the request takes.
     await context.queryClient.ensureQueryData(authProvidersQueryOptions());
   },
-  component: SignScreen,
+  component: SignRoute,
 });
 
+/**
+ * Whether the phone app's native shell shows the sign-in, on its own screen, in place of this one
+ * (`components/auth/native-signed-out.tsx`). `?native-sign-in=web` asks for this screen anyway: the
+ * shell's way back to the web sign-in when its own can't be used.
+ */
+export function signsInNatively(search: {
+  "native-sign-in"?: string;
+}): boolean {
+  return nativeShell() !== null && search["native-sign-in"] !== "web";
+}
+
+function SignRoute() {
+  const search = Route.useSearch();
+  return signsInNatively(search) ? <NativeSignedOut /> : <SignScreen />;
+}
+
 function SignScreen() {
-  const { flow_id: flowId, next } = Route.useSearch();
-  // Where every way in below brings the browser back: the app's flow, else the page they were on, else home.
-  const resumeUrl = resumeUrlFor(window.location.origin, flowId, next);
+  const search = Route.useSearch();
+  // Where every way in below brings the browser back: the phone app's hand-off, else the app's
+  // flow, else the page they were on, else home.
+  const returnUrl = signInReturnUrlFor(window.location.origin, search);
   // Which provider is being opened, rather than whether one is: with three buttons, a single
   // boolean would put "Opening…" on all of them.
   const [opening, setOpening] = useState<AuthProviderId | "sso" | null>(null);
@@ -140,7 +177,7 @@ function SignScreen() {
     setOpening("sso");
 
     try {
-      await signInWithEmailDomain(email, undefined, resumeUrl);
+      await signInWithEmailDomain(email, undefined, returnUrl);
     } catch (caughtError) {
       setError(
         failureOf(
@@ -157,7 +194,7 @@ function SignScreen() {
     setOpening(provider);
 
     try {
-      await signInWith(provider, undefined, resumeUrl);
+      await signInWith(provider, undefined, returnUrl);
     } catch (caughtError) {
       setError(
         failureOf(
@@ -254,7 +291,13 @@ function SignScreen() {
            * OpenBot keeps the ways in it was set up with, below.
            */}
           {hosted ? (
-            <CloudSignIn resumeUrl={resumeUrl} />
+            <CloudSignIn
+              resumeUrl={resumeUrlFor(
+                window.location.origin,
+                search.flow_id,
+                search.next,
+              )}
+            />
           ) : (
             <>
               {options?.ssoRequired ? (
